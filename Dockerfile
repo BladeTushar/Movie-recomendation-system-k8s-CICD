@@ -1,17 +1,25 @@
-# lightweight python
-FROM python:3.7-slim
+FROM python:3.10-slim AS builder
+WORKDIR /workspace
 
-RUN apt-get update
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
 
-# Copy local code to the container image.
-ENV APP_HOME /app
-WORKDIR $APP_HOME
-COPY . ./
+COPY requirements.txt .
 
-RUN ls -la $APP_HOME/
+RUN pip install --no-cache-dir -r requirements.txt --user
 
-# Install dependencies
-RUN pip install -r requirements.txt
+#------------------------------- multistage docker build
+FROM python:3.10-slim
 
-# Run the streamlit on container startup
-CMD [ "streamlit", "run","--server.enableCORS","false","app.py" ]
+WORKDIR /workspace
+
+COPY --from=builder /root/.local /root/.local
+
+COPY . .
+
+ENV PATH=/root/.local/bin:$PATH
+
+EXPOSE 8501
+
+CMD ["streamlit","run","app.py","--server.port=8501","--server.address=0.0.0.0"]
